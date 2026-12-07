@@ -1,146 +1,127 @@
 # bytestashy
 
-`bytestashy` is a CLI application that communicates with the ByteStash API to quickly store files as snippets or retrieve existing ones.
+`bytestashy` is a command-line client for [ByteStash](https://github.com/jordan-dalby/ByteStash).
+It stores files (or stdin) as snippets and lets you list, search, fetch, update and delete them
+without opening a browser. It works interactively and in scripts.
+
+> **Requires a current ByteStash server** (API under `/api/snippets`). Servers that still only
+> serve the old `/api/v1` API are no longer supported; use bytestashy 0.3.x for those.
 
 ## Installation
-
-A recent Rust installation is required (at least Rust 1.74 with Edition 2024). The tool can be installed directly from crates.io:
 
 ```bash
 cargo install bytestashy
 ```
 
-Alternatively, clone this repository and build from source:
+Pre-built binaries for Linux, macOS and Windows are attached to each
+[GitHub release](https://github.com/LetsDrinkSomeTea/bytestashy/releases).
+Building from source needs Rust 1.85 or newer; on Linux also `libdbus-1-dev` and `pkg-config`
+(for the system keyring):
 
 ```bash
 cargo build --release
 ```
 
-## Commands
-
-### Authentication
-
-Before the first upload, an API key for ByteStash must be generated:
+## Authentication
 
 ```bash
-bytestashy login <API_URL>
+bytestashy login https://bytestash.example.com
 ```
 
-Configuration is stored in an OS-specific config folder (for example under `$XDG_CONFIG_HOME/bytestashy/config.json` on Linux). The API key itself is saved securely in your system keyring.
+You can either log in with username and password (an API key named `bytestashy` is created for
+you, change it with `--key-name`) or paste an existing API key. The latter also works for
+OIDC/SSO accounts: create a key in the ByteStash web UI and paste it.
 
-### Create Snippets
-
-Upload files as snippets. The program will interactively prompt for title, description, visibility and categories:
+The key is checked against the server and then stored in the **system keyring**. If no keyring is
+available (SSH sessions, containers, headless servers), choose one of:
 
 ```bash
-bytestashy create <FILES...>
+# store the key in the config file (mode 0600)
+bytestashy login https://bytestash.example.com --store plaintext
+
+# or provide everything via environment variables, nothing is stored
+export BYTESTASH_URL=https://bytestash.example.com
+export BYTESTASH_API_KEY=...          # e.g. from your secret manager
 ```
 
-### List Snippets
-
-Display a paginated list of your snippets:
+Keys are never accepted as command-line arguments (they would end up in your shell history).
+To pipe a key in, use `--api-key-stdin`:
 
 ```bash
-bytestashy list [OPTIONS]
+pass show bytestash | bytestashy login https://bytestash.example.com --api-key-stdin
 ```
 
-**Options:**
+Resolution order: `--url` → `$BYTESTASH_URL` → config file for the URL, and
+`$BYTESTASH_API_KEY` → config file → keyring for the key. A stored key is only sent to the server
+it was saved for. `bytestashy logout` removes the stored key.
 
-- `--all, -a`: Display all snippets (no pagination)
-- `--number, -n <N>`: Page size (default: 10)
-- `--page, -p <N>`: Page number to display (starting at 1)
+The config lives in the OS config directory, e.g. `$XDG_CONFIG_HOME/bytestashy/config.json` on Linux.
+Servers behind a sub-path (`BASE_PATH`) work: `bytestashy login https://host/bytestash`.
 
-### Get Snippets
-
-Retrieve and download a snippet by ID:
+## Usage
 
 ```bash
-bytestashy get <ID>
+# create – prompts for missing metadata when run in a terminal
+bytestashy create main.rs lib.rs
+bytestashy create deploy.sh -t "Deploy script" -c ops,homelab --public -y
+kubectl get pods -o yaml | bytestashy create --name pods.yaml -t "Pods" -y
+
+# list / search (server-side pagination and filters)
+bytestashy list                       # first 20
+bytestashy list -n 50 -p 2
+bytestashy list --all --sort alpha-asc
+bytestashy list -c homelab -l python --pinned
+bytestashy search docker --search-code
+
+# get
+bytestashy get 42                     # show details, ask whether to print/download
+bytestashy get 42 --print             # code to stdout (single file: raw content)
+bytestashy get 42 --print -f setup.sh | bash
+bytestashy get 42 -o ./snippet        # write files into ./snippet (no overwrite without --force)
+
+# update – without files, the existing files are kept
+bytestashy update 42 -t "New title" -y
+bytestashy update 42 main.rs          # replace the files
+bytestashy update 42 -c "" -y         # clear categories
+
+# organise
+bytestashy pin 42          # --off to unpin
+bytestashy favorite 42     # --off to remove
+bytestashy delete 42 --recycle        # move to recycle bin
+bytestashy restore 42
+bytestashy delete 42 -f               # delete permanently, no confirmation
 ```
 
-The command will show snippet details and prompt whether to download the files.
+The language of each file is derived from its extension. File names received from the server are
+reduced to their base name before writing, so a snippet cannot write outside the target directory.
 
-### Update Snippets
+### Scripting
 
-Replace all files in an existing snippet:
+- Without a terminal, bytestashy never prompts: missing required input is an error.
+- `--json` prints machine-readable output for `list`, `search`, `get`, `create` and `update`.
+- `-q/--quiet` suppresses informational messages; results go to stdout, messages to stderr.
+- `--no-color` or `NO_COLOR=1` disables colors.
+
+Exit codes: `0` ok, `1` general error, `2` invalid input, `3` API error (including not found),
+`4` authentication missing or invalid.
+
+### Shell completions
 
 ```bash
-bytestashy update <ID> <FILES...>
+bytestashy completions bash > ~/.local/share/bash-completion/completions/bytestashy
+bytestashy completions zsh  > ~/.zsh/completions/_bytestashy
+bytestashy completions fish > ~/.config/fish/completions/bytestashy.fish
 ```
 
-The program will prompt for updated title, description, visibility and categories, pre-filling with current values.
+`powershell` and `elvish` are supported as well.
 
-### Delete Snippets
+## Upgrading from 0.3.x
 
-Delete a snippet by ID:
-
-```bash
-bytestashy delete <ID> [OPTIONS]
-```
-
-**Options:**
-
-- `--force, -f`: Skip confirmation dialog
-
-### Search Snippets
-
-Search through your snippets with various options:
-
-```bash
-bytestashy search <QUERY> [OPTIONS]
-```
-
-**Options:**
-
-- `--sort, -s <ORDER>`: Sort order (newest, oldest, alpha-asc, alpha-desc)
-- `--search-code`: Search within code content (not just titles/descriptions)
-
-**Available sort options:**
-
-- `newest` - Most recently updated first
-- `oldest` - Oldest first
-- `alpha-asc` - Alphabetical by title (A-Z)
-- `alpha-desc` - Alphabetical by title (Z-A)
-
-### Shell Completions
-
-Generate shell completion scripts for enhanced command-line experience:
-
-```bash
-bytestashy --shell <SHELL>
-```
-
-**Supported shells:** `bash`, `zsh`, `fish`, `powershell`
-
-**Installation examples:**
-
-**Bash:**
-
-```bash
-bytestashy --shell bash > /etc/bash_completion.d/bytestashy
-# or for user-only installation:
-bytestashy --shell bash > ~/.local/share/bash-completion/completions/bytestashy
-```
-
-**Zsh:**
-
-```bash
-bytestashy --shell zsh > ~/.zsh/completions/_bytestashy
-# Make sure ~/.zsh/completions is in your $fpath
-```
-
-**Fish:**
-
-```bash
-bytestashy --shell fish > ~/.config/fish/completions/bytestashy.fish
-```
-
-After installation, restart your shell or source the completion file to enable tab completion for all bytestashy commands and options.
+- Re-run `bytestashy login` once; keys stored by 0.3.x are not picked up.
+- `--shell <SHELL>` became `bytestashy completions <SHELL>`.
+- `login <URL> <KEY>` is gone; use the interactive prompt or `--api-key-stdin`.
+- `list -n` is now the server-side page size; `search` accepts the same filters as `list`.
 
 ## License
 
-This project is licensed under the GPLv3. See [LICENSE](LICENSE).
-
-## References
-
-- [ByteStash](https://github.com/jordan-dalby/ByteStash)
+GPLv3, see [LICENSE](LICENSE).
