@@ -9,7 +9,7 @@ use std::path::PathBuf;
     name = "bytestashy",
     version,
     about = "CLI to push snippets to ByteStash",
-    after_help = "Environment:\n  BYTESTASH_URL      server URL (overridden by --url)\n  BYTESTASH_API_KEY  API key (never passed as an argument)\n  NO_COLOR           disable colored output\n\nExit codes: 0 ok, 1 general error, 2 invalid input, 3 API error, 4 authentication missing/invalid"
+    after_help = "Environment:\n  BYTESTASH_URL      server URL (overridden by --url)\n  BYTESTASH_API_KEY  API key (never passed as an argument)\n  BYTESTASH_CONFIG   path of the config file (default: OS config directory)\n  NO_COLOR           disable colored output\n\nExit codes: 0 ok, 1 general error, 2 invalid input, 3 API error, 4 authentication missing/invalid"
 )]
 pub struct Cli {
     /// ByteStash server URL (default: $BYTESTASH_URL, then the saved config)

@@ -55,7 +55,8 @@ Resolution order: `--url` → `$BYTESTASH_URL` → config file for the URL, and
 `$BYTESTASH_API_KEY` → config file → keyring for the key. A stored key is only sent to the server
 it was saved for. `bytestashy logout` removes the stored key.
 
-The config lives in the OS config directory, e.g. `$XDG_CONFIG_HOME/bytestashy/config.json` on Linux.
+The config lives in the OS config directory, e.g. `$XDG_CONFIG_HOME/bytestashy/config.json` on Linux;
+`$BYTESTASH_CONFIG` overrides the path.
 Servers behind a sub-path (`BASE_PATH`) work: `bytestashy login https://host/bytestash`.
 
 ## Usage
@@ -101,6 +102,8 @@ reduced to their base name before writing, so a snippet cannot write outside the
 - `--json` prints machine-readable output for `list`, `search`, `get`, `create` and `update`.
 - `-q/--quiet` suppresses informational messages; results go to stdout, messages to stderr.
 - `--no-color` or `NO_COLOR=1` disables colors.
+- `get --print` writes code byte-for-byte when piped; on a terminal, control/escape characters are
+  shown as `?` so a snippet cannot manipulate your terminal.
 
 Exit codes: `0` ok, `1` general error, `2` invalid input, `3` API error (including not found),
 `4` authentication missing or invalid.

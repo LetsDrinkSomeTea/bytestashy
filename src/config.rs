@@ -126,8 +126,11 @@ pub fn normalize_url(raw: &str) -> Result<String> {
     Ok(url.as_str().trim_end_matches('/').to_string())
 }
 
-/// Path of `config.json`.
+/// Path of `config.json` (`$BYTESTASH_CONFIG` overrides the OS default).
 pub fn config_path() -> Result<PathBuf> {
+    if let Some(p) = std::env::var_os("BYTESTASH_CONFIG").filter(|p| !p.is_empty()) {
+        return Ok(PathBuf::from(p));
+    }
     ProjectDirs::from("", "", "bytestashy")
         .map(|d| d.config_dir().join("config.json"))
         .ok_or_else(|| Error::config("could not determine the configuration directory"))

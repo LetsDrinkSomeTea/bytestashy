@@ -78,13 +78,19 @@ fn select_fragments<'a>(snippet: &'a Snippet, name: Option<&str>) -> Result<Vec<
 
 /// Print code to stdout; several fragments get a `==> name <==` header.
 fn print_code(fragments: &[&Fragment]) {
+    let to_terminal = std::io::IsTerminal::is_terminal(&std::io::stdout());
     let multiple = fragments.len() > 1;
     let mut text = String::new();
     for f in fragments {
         if multiple {
             text.push_str(&format!("==> {} <==\n", ui::clean_line(&f.file_name)));
         }
-        text.push_str(&f.code);
+        // Raw code only when piped; on a terminal, neutralize escape sequences.
+        if to_terminal {
+            text.push_str(&ui::clean_text(&f.code.replace("\r\n", "\n")));
+        } else {
+            text.push_str(&f.code);
+        }
         if multiple && !f.code.ends_with('\n') {
             text.push('\n');
         }

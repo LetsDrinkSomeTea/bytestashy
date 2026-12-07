@@ -23,6 +23,10 @@ fn bare_cmd(home: &TempDir) -> Command {
         .env_remove("BYTESTASH_API_KEY")
         .env("HOME", home.path())
         .env("XDG_CONFIG_HOME", home.path().join("config"))
+        .env(
+            "BYTESTASH_CONFIG",
+            home.path().join("config/bytestashy/config.json"),
+        )
         .env("NO_COLOR", "1")
         .write_stdin("");
     c
